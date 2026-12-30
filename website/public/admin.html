@@ -12,9 +12,15 @@
   <script type="module" src="/js/admin.js"></script>
 </head>
 <body>
+  <canvas id="stage" aria-hidden="true"></canvas>
   <header class="topbar">
-    <a class="brand" href="/"><img src="/favicon.svg" alt="" width="28" height="28">Stripes Soundboard</a>
-    <button class="btn btn-small" id="logout" hidden>Sign out</button>
+    <a class="brand" href="/"><img src="/favicon.svg" alt="" width="28" height="28"><span>Stripes <span class="brand-rest">Soundboard</span></span></a>
+    <nav class="topbar-buttons">
+      <button class="btn btn-small btn-square" id="effects" type="button" aria-label="Background effects">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6v12M12 9v6M16 4v16M20 10v4"/></svg>
+      </button>
+      <button class="btn btn-small" id="logout" hidden>Sign out</button>
+    </nav>
   </header>
 
   <main class="narrow" id="login" hidden>

@@ -1,4 +1,4 @@
-import { $, analyse, api, clock, dropzone, el, fileProblem, playButton, playIcon, send, stopIcon, stopPlaying, titleFromFile, toggle, waveform } from "./common.js";
+import { $, analyse, api, clock, dropzone, el, fileProblem, playButton, playIcon, seek, send, stopIcon, stopPlaying, titleFromFile, toggle, toneAt, waveform } from "./common.js";
 
 // ---------- upload ----------
 
@@ -87,12 +87,44 @@ $("change").addEventListener("click", () => $("file").click());
 $("again").addEventListener("click", () => { reset(); $("file").focus(); });
 dropzone($("drop"), $("file"), pick);
 
+// ---------- now playing ----------
+
+let dockSound = null;
+let dragging = false;
+
+function showDock(sound) {
+  $("dock").classList.toggle("open", !!sound);
+  $("dock").inert = !sound;
+  if (!sound) return;
+  dockSound = sound;
+  $("dock-title").textContent = sound.title;
+  $("dock-wave").replaceChildren(waveform(sound.peaks));
+  moveDock(0, 0);
+}
+
+function moveDock(at, seconds) {
+  $("dock").style.setProperty("--at", `${at * 100}%`);
+  if (!dragging) $("dock-seek").value = Math.round(at * 1000);
+  const time = `${clock(seconds * 1000)} / ${clock(dockSound.duration)}`;
+  if ($("dock-time").textContent !== time) {
+    $("dock-time").textContent = time;
+    $("dock-seek").setAttribute("aria-valuetext", time);
+  }
+}
+
+$("dock-stop").append(stopIcon());
+$("dock-stop").addEventListener("click", stopPlaying);
+$("dock-seek").addEventListener("pointerdown", () => { dragging = true; });
+$("dock-seek").addEventListener("input", (e) => seek(e.target.value / 1000));
+for (const done of ["change", "pointerup", "pointercancel"]) $("dock-seek").addEventListener(done, () => { dragging = false; });
+showDock(null);
+
 // ---------- the board ----------
 
 const pads = $("pads");
 let sounds = [];
 
-function pad(sound) {
+function pad(sound, i) {
   const icon = el("span", { className: "pad-icon" }, playIcon());
   const time = el("span", {}, clock(sound.duration));
   const node = el("button", { type: "button", className: "pad" },
@@ -100,13 +132,15 @@ function pad(sound) {
     el("span", { className: "pad-title" }, sound.title),
     el("span", { className: "pad-foot" }, time, icon)
   );
+  node.style.setProperty("--tone", toneAt(i));
   node.setAttribute("aria-pressed", "false");
   node.addEventListener("click", () => {
     time.textContent = clock(sound.duration);
     toggle(node, sound.url, (playing) => {
       icon.replaceChildren(playing ? stopIcon() : playIcon());
       node.setAttribute("aria-pressed", String(playing));
-    }, () => { time.textContent = "Couldn’t play"; });
+      showDock(playing && sound);
+    }, () => { time.textContent = "Couldn’t play"; }, moveDock);
   });
   return node;
 }
@@ -125,7 +159,7 @@ function search() {
 $("search").addEventListener("input", search);
 
 try {
-  sounds = (await api("/api/sounds")).map((sound) => ({ sound, node: pad(sound) }));
+  sounds = (await api("/api/sounds")).map((sound, i) => ({ sound, node: pad(sound, i) }));
   pads.append(...sounds.map(({ node }) => node));
   $("count").textContent = sounds.length;
   search();

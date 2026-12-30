@@ -12,19 +12,23 @@
   <script type="module" src="/js/home.js"></script>
 </head>
 <body>
+  <canvas id="stage" aria-hidden="true"></canvas>
   <header class="topbar">
-    <a class="brand" href="/"><img src="/favicon.svg" alt="" width="28" height="28">Stripes Soundboard</a>
-    <a class="btn btn-small" href="/admin">
+    <a class="brand" href="/"><img src="/favicon.svg" alt="" width="28" height="28"><span>Stripes <span class="brand-rest">Soundboard</span></span></a>
+    <nav class="topbar-buttons">
+      <button class="btn btn-small btn-square" id="effects" type="button" aria-label="Background effects">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6v12M12 9v6M16 4v16M20 10v4"/></svg>
+      </button>
+      <a class="btn btn-small" href="/admin">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Admin
-    </a>
+      </a>
+    </nav>
   </header>
 
   <main>
     <section class="hero">
-      <div class="hero-text">
-        <h1>Put your sound on the board</h1>
-        <p>Drop in an MP3 and give it a title. Once it’s approved, it’s in the mod menu for everyone to play.</p>
-      </div>
+      <h1><span>Put your sound</span> <span>on the board</span></h1>
+      <p class="hero-text">Drop in an MP3 and give it a title. Once it’s approved, it’s in the mod menu for everyone to play.</p>
 
       <form class="deck" id="upload" novalidate>
         <label class="drop" id="drop">
@@ -70,5 +74,15 @@
       <p class="empty" id="empty" hidden></p>
     </section>
   </main>
+
+  <aside class="dock" id="dock" aria-label="Now playing">
+    <button type="button" class="play" id="dock-stop" aria-label="Stop"></button>
+    <p class="dock-title" id="dock-title"></p>
+    <div class="dock-wave">
+      <div id="dock-wave"></div>
+      <input type="range" id="dock-seek" min="0" max="1000" value="0" aria-label="Position in the sound">
+    </div>
+    <span class="time" id="dock-time"></span>
+  </aside>
 </body>
 </html>

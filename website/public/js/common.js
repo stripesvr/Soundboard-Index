@@ -1,3 +1,5 @@
+import { listen, perform } from "./stage.js";
+
 // Never type a password into, or upload from, an unencrypted page.
 if (location.protocol === "http:" && location.hostname !== "localhost") location.replace(location.href.replace("http:", "https:"));
 
@@ -25,7 +27,7 @@ export const playIcon = () => svg("0 0 24 24", "M8 5.5v13l11-6.5z");
 export const stopIcon = () => svg("0 0 24 24", "M7 7h10v10H7z");
 
 export function clock(ms) {
-  const s = Math.max(1, Math.round(ms / 1000));
+  const s = ms > 0 && ms < 1000 ? 1 : Math.floor(ms / 1000 + 0.5);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
@@ -82,9 +84,17 @@ export async function analyse(file) {
   };
 }
 
+// ---------- colors ----------
+
+// Pad colors. The rest of the site takes on a pad's color while it plays. Stepping by three means
+// no two pads next to each other match, whatever the number of columns.
+const TONES = ["#ff4d55", "#ff8b3d", "#ffd042", "#7be36a", "#45d9e6", "#8f9bff", "#ff74c8"];
+export const toneAt = (i) => TONES[(i * 3) % TONES.length];
+
 // ---------- playing ----------
 
 const player = new Audio();
+player.crossOrigin = "anonymous"; // lets the background hear the songs that are hosted on GitHub
 let current = null;
 
 function stop() {
@@ -94,17 +104,20 @@ function stop() {
   current.node.style.removeProperty("--at");
   current.onChange?.(false);
   current = null;
+  perform(null);
 }
 
 // Plays one sound at a time. `node` gets the "playing" class and the --at position.
-export function toggle(node, url, onChange, onError) {
+export function toggle(node, url, onChange, onError, onMove) {
   const same = current?.node === node;
   stop();
   if (same) return;
   current = { node, onChange };
   const mine = current;
   player.src = url;
+  listen(player);
   node.classList.add("playing");
+  perform(node);
   onChange?.(true);
   player.play().catch((err) => {
     if (current !== mine || err.name === "AbortError") return;
@@ -113,13 +126,16 @@ export function toggle(node, url, onChange, onError) {
   });
   const tick = () => {
     if (current !== mine) return;
-    node.style.setProperty("--at", `${(player.currentTime / (player.duration || Infinity)) * 100}%`);
+    const at = player.currentTime / (player.duration || Infinity);
+    node.style.setProperty("--at", `${at * 100}%`);
+    onMove?.(at, player.currentTime);
     requestAnimationFrame(tick);
   };
   tick();
 }
 
 export const stopPlaying = stop;
+export const seek = (part) => { if (player.duration) player.currentTime = part * player.duration; };
 player.addEventListener("ended", stop);
 
 export function playButton(node, name, url, onError) {
@@ -180,15 +196,4 @@ export function dropzone(zone, input, onFiles) {
     zone.classList.remove("over");
     if (e.dataTransfer.files.length) onFiles([...e.dataTransfer.files]);
   });
-}
-
-// The resting waveform inside the drop area.
-for (const holder of document.querySelectorAll(".idle-wave")) {
-  for (let i = 0; i < 41; i++) {
-    const bar = el("i");
-    const height = 14 + 62 * Math.abs(Math.sin(i * 0.55) * Math.cos(i * 0.21 + 0.6)) + 22 * Math.sin((i / 40) * Math.PI);
-    bar.style.setProperty("--h", `${Math.round(height)}%`);
-    bar.style.setProperty("--i", i);
-    holder.append(bar);
-  }
 }
