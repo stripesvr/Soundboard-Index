@@ -7,7 +7,7 @@ site and in the list mod menus read:
 https://sounds.stripes.lol/SoundIndex.txt
 ```
 
-Each line is `Name;URL`. The site makes this list itself, so it updates within a minute of a change.
+Each line is `Name;URL`. The site makes this list itself, so it updates within seconds of a change.
 The `SoundIndex.txt` in the main folder of this repo only has the first 33 songs.
 
 It's a Cloudflare Worker, with a D1 database for titles and an R2 bucket for the MP3s.

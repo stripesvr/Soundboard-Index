@@ -4,20 +4,24 @@ import { fail, sameOrigin } from "./util.js";
 
 const LIST = "/api/sounds";
 const INDEX = "/SoundIndex.txt";
-const CACHE_SECONDS = 60;
+const CACHE_SECONDS = 15;
 
-// The two public lists are the same for everyone, so they are kept for a minute. A busy mod menu
-// then costs one database read a minute instead of one per player.
+// The two public lists are the same for everyone, so Cloudflare keeps them for a few seconds. A
+// busy mod menu then costs a few database reads a minute instead of one per player.
 async function cached(origin, path, ctx, make) {
   const key = origin + path;
-  const hit = await caches.default.match(key);
-  if (hit) return hit;
-  const made = await make();
-  const res = new Response(made.body, made);
-  res.headers.set("cache-control", `public, max-age=${CACHE_SECONDS}`);
+  let kept = await caches.default.match(key);
+  if (!kept) {
+    kept = await make();
+    kept.headers.set("cache-control", `public, max-age=${CACHE_SECONDS}`);
+    ctx.waitUntil(caches.default.put(key, kept.clone()));
+  }
+  // Browsers must not keep their own copy. The domain's Browser Cache TTL setting rewrites the
+  // header on kept copies to four hours, which froze the board, so it is replaced every time.
+  const res = new Response(kept.body, kept);
+  res.headers.set("cache-control", "no-store");
   res.headers.set("access-control-allow-origin", "*");
   res.headers.set("x-content-type-options", "nosniff");
-  ctx.waitUntil(caches.default.put(key, res.clone()));
   return res;
 }
 

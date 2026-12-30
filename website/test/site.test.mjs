@@ -208,6 +208,12 @@ test("one visitor can't flood the approval list", async () => {
   assert.equal(all.filter((r) => r.status === 429).length, 4);
 });
 
+test("browsers never keep an old copy of the board or the index", async () => {
+  for (const path of ["/api/sounds", "/SoundIndex.txt"]) {
+    for (let i = 0; i < 3; i++) assert.equal((await call("GET", path)).headers.get("cache-control"), "no-store", path);
+  }
+});
+
 test("players can seek", async () => {
   const cookie = await signIn();
   const file = mp3(100);

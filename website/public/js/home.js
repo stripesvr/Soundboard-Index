@@ -124,7 +124,7 @@ showDock(null);
 const pads = $("pads");
 let sounds = [];
 
-function pad(sound, i) {
+function pad(sound) {
   const icon = el("span", { className: "pad-icon" }, playIcon());
   const time = el("span", {}, clock(sound.duration));
   const node = el("button", { type: "button", className: "pad" },
@@ -132,7 +132,6 @@ function pad(sound, i) {
     el("span", { className: "pad-title" }, sound.title),
     el("span", { className: "pad-foot" }, time, icon)
   );
-  node.style.setProperty("--tone", toneAt(i));
   node.setAttribute("aria-pressed", "false");
   node.addEventListener("click", () => {
     time.textContent = clock(sound.duration);
@@ -158,12 +157,37 @@ function search() {
 
 $("search").addEventListener("input", search);
 
-try {
-  sounds = (await api("/api/sounds")).map((sound, i) => ({ sound, node: pad(sound, i) }));
-  pads.append(...sounds.map(({ node }) => node));
+// Adds what's new and takes out what's gone. Pads that stay are left alone, so a sound that is
+// playing keeps playing.
+async function load() {
+  // "no-store" also skips old copies of the list that browsers may have kept.
+  const list = await api("/api/sounds", { cache: "no-store" });
+  const old = new Map(sounds.map((entry) => [entry.sound.id, entry]));
+  sounds = list.map((sound) => {
+    const entry = old.get(sound.id);
+    old.delete(sound.id);
+    return entry && entry.sound.title === sound.title ? entry : { sound, node: pad(sound), replaces: entry };
+  });
+  for (const { node } of [...old.values(), ...sounds.flatMap((entry) => entry.replaces || [])]) {
+    if (node.classList.contains("playing")) stopPlaying();
+    node.remove();
+  }
+  sounds.forEach((entry, i) => {
+    delete entry.replaces;
+    if (pads.children[i] !== entry.node) pads.insertBefore(entry.node, pads.children[i] || null);
+    if (!entry.node.classList.contains("playing")) entry.node.style.setProperty("--tone", toneAt(i));
+  });
   $("count").textContent = sounds.length;
   search();
+}
+
+try {
+  await load();
 } catch {
   $("empty").hidden = false;
   $("empty").textContent = "The board didn’t load. Refresh the page to try again.";
 }
+
+const reload = () => { if (!document.hidden) load().catch(() => {}); };
+document.addEventListener("visibilitychange", reload);
+setInterval(reload, 20000);
