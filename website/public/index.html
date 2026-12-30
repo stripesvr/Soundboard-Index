@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0b0d">
+  <meta name="description" content="Upload an MP3 to the Stripes soundboard.">
+  <title>Stripes Soundboard</title>
+  <link rel="icon" href="/favicon.svg">
+  <link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/style.css">
+  <script type="module" src="/js/home.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/"><img src="/favicon.svg" alt="" width="28" height="28">Stripes Soundboard</a>
+    <a class="btn btn-small" href="/admin">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Admin
+    </a>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-text">
+        <h1>Put your sound on the board</h1>
+        <p>Drop in an MP3 and give it a title. Once it’s approved, it’s in the mod menu for everyone to play.</p>
+      </div>
+
+      <form class="deck" id="upload" novalidate>
+        <label class="drop" id="drop">
+          <input type="file" id="file" accept=".mp3,audio/mpeg" class="sr-only">
+          <span class="idle-wave" aria-hidden="true"></span>
+          <span class="drop-title">Drop an MP3 here</span>
+          <span class="drop-hint">or <u>choose a file</u>, up to 15 MB</span>
+        </label>
+
+        <div class="ready" id="ready" hidden>
+          <div class="preview">
+            <button type="button" class="play" id="preview-play"></button>
+            <div class="preview-wave" id="preview-wave"></div>
+            <span class="time" id="preview-time"></span>
+          </div>
+          <div class="field">
+            <label for="title">Sound title</label>
+            <input type="text" id="title" maxlength="60" autocomplete="off" spellcheck="false">
+          </div>
+          <div class="actions">
+            <button class="btn btn-hot" id="send">Send for approval</button>
+            <button type="button" class="btn btn-quiet" id="change">Pick another file</button>
+          </div>
+        </div>
+
+        <div class="sent" id="sent" tabindex="-1" hidden>
+          <p class="sent-title" id="sent-title"></p>
+          <p>It’s waiting for approval. It’ll show up on the board below once it’s in.</p>
+          <button type="button" class="btn" id="again">Upload another</button>
+        </div>
+
+        <p class="error" id="error" role="alert"></p>
+        <div class="bar" id="bar" hidden></div>
+      </form>
+    </section>
+
+    <section class="board">
+      <div class="board-head">
+        <h2>On the board <span class="count" id="count"></span></h2>
+        <input type="search" id="search" class="search" placeholder="Search sounds" aria-label="Search sounds" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="pads" id="pads"></div>
+      <p class="empty" id="empty" hidden></p>
+    </section>
+  </main>
+</body>
+</html>

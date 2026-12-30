@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "stripes-soundboard",
+  "main": "src/index.js",
+  "compatibility_date": "2026-10-01",
+  // Pages, styles and scripts. Anything that isn't a file in here runs the Worker.
+  "assets": { "directory": "./public" },
+  // The database and bucket are created in your account on the first deploy.
+  "d1_databases": [{ "binding": "DB", "database_name": "stripes-soundboard", "migrations_dir": "migrations" }],
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "stripes-soundboard" }],
+  // The admin password is a secret, never put it in this file:
+  //   npx wrangler secret put ADMIN_PASSWORD
+  "routes": [{ "pattern": "sounds.stripes.lol", "custom_domain": true }],
+  "workers_dev": false,
+  "dev": { "host": "localhost:8787" },
+  "preview_urls": false,
+  "observability": { "enabled": true }
+}

@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0b0d">
+  <meta name="robots" content="noindex">
+  <title>Admin | Stripes Soundboard</title>
+  <link rel="icon" href="/favicon.svg">
+  <link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/style.css">
+  <script type="module" src="/js/admin.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/"><img src="/favicon.svg" alt="" width="28" height="28">Stripes Soundboard</a>
+    <button class="btn btn-small" id="logout" hidden>Sign out</button>
+  </header>
+
+  <main class="narrow" id="login" hidden>
+    <form class="deck login" id="login-form">
+      <h1>Admin</h1>
+      <input type="text" name="username" value="admin" autocomplete="username" hidden>
+      <div class="field">
+        <label for="password">Password</label>
+        <input type="password" id="password" autocomplete="current-password" required maxlength="200">
+      </div>
+      <button class="btn btn-hot" id="login-button">Sign in</button>
+      <p class="error" id="login-error" role="alert"></p>
+    </form>
+  </main>
+
+  <main class="panel" id="panel" hidden>
+    <div class="tabs" role="tablist" aria-label="Admin">
+      <button role="tab" id="tab-requests" aria-controls="requests">Requests <span class="pill" id="waiting-count" hidden></span></button>
+      <button role="tab" id="tab-add" aria-controls="add">Add sounds</button>
+      <button role="tab" id="tab-library" aria-controls="library">On the board</button>
+    </div>
+
+    <section id="requests" role="tabpanel" aria-labelledby="tab-requests" hidden>
+      <div class="rows" id="request-rows"></div>
+      <p class="empty" id="requests-empty" hidden>Nothing to approve. When someone uploads a sound, it’ll wait here for you.</p>
+    </section>
+
+    <section id="add" role="tabpanel" aria-labelledby="tab-add" hidden>
+      <label class="drop drop-wide" id="drop">
+        <input type="file" id="files" accept=".mp3,audio/mpeg" class="sr-only" multiple>
+        <span class="idle-wave" aria-hidden="true"></span>
+        <span class="drop-title">Drop MP3s here</span>
+        <span class="drop-hint">or <u>choose files</u>. Yours go straight on the board.</span>
+      </label>
+      <div class="rows" id="add-rows"></div>
+      <div class="actions" id="add-actions" hidden>
+        <button class="btn btn-hot" id="add-all"></button>
+        <button class="btn btn-quiet" id="add-clear">Clear list</button>
+      </div>
+    </section>
+
+    <section id="library" role="tabpanel" aria-labelledby="tab-library" hidden>
+      <div class="index-link">
+        <div>
+          <h2>Mod menu link</h2>
+          <code id="index-url"></code>
+        </div>
+        <button class="btn" id="copy-index">Copy link</button>
+      </div>
+      <input type="search" id="library-search" class="search" placeholder="Search sounds" aria-label="Search sounds" autocomplete="off" spellcheck="false">
+      <div class="rows" id="library-rows"></div>
+      <p class="empty" id="library-empty" hidden></p>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status"></div>
+</body>
+</html>
