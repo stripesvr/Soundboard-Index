@@ -128,9 +128,8 @@ function pad(sound) {
   const icon = el("span", { className: "pad-icon" }, playIcon());
   const time = el("span", {}, clock(sound.duration));
   const node = el("button", { type: "button", className: "pad" },
-    waveform(sound.peaks),
     el("span", { className: "pad-title" }, sound.title),
-    el("span", { className: "pad-foot" }, time, icon)
+    el("span", { className: "pad-foot" }, time, waveform(sound.peaks), icon)
   );
   node.setAttribute("aria-pressed", "false");
   node.addEventListener("click", () => {

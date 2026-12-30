@@ -27,13 +27,15 @@
 
   <main>
     <section class="hero">
-      <h1><span>Put your sound</span> <span>on the board</span></h1>
-      <p class="hero-text">Drop in an MP3 and give it a title. Once it’s approved, it’s in the mod menu for everyone to play.</p>
+      <div class="hero-text">
+        <h1>Put your sound on the board</h1>
+        <p>Drop in an MP3 and give it a title. Once it’s approved, it’s in the mod menu.</p>
+      </div>
 
       <form class="deck" id="upload" novalidate>
         <label class="drop" id="drop">
           <input type="file" id="file" accept=".mp3,audio/mpeg" class="sr-only">
-          <span class="idle-wave" aria-hidden="true"></span>
+          <svg class="drop-icon" viewBox="0 0 48 32" aria-hidden="true"><path d="M4 13v6M12 8v16M20 2v28M28 9v14M36 5v22M44 13v6"/></svg>
           <span class="drop-title">Drop an MP3 here</span>
           <span class="drop-hint">or <u>choose a file</u>, up to 15 MB</span>
         </label>

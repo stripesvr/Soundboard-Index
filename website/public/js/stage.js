@@ -1,9 +1,8 @@
-// The background: a field of stripes that swells with whatever is playing. Each stripe follows
-// one slice of the sound, bass in the middle and treble at the edges, and every kick sends a
-// ripple out from the pad that is playing.
+// The background: stripes that rise from the bottom of the screen with whatever is playing. Each
+// one follows a slice of the sound, bass in the middle and treble at the edges. The rest of the
+// page stays plain so the sounds are easy to read.
 
 const BANDS = 24;
-const RIPPLES = 6;
 const RED = "#ff4d55";
 const root = document.documentElement;
 
@@ -14,8 +13,7 @@ void main() { gl_Position = vec4(at, 0.0, 1.0); }`;
 const FRAGMENT = `#version 300 es
 precision highp float;
 uniform vec2 size;
-uniform float ratio, time, pitch, bands[${BANDS}];
-uniform vec2 origin, ripples[${RIPPLES}];
+uniform float ratio, pitch, kick, bands[${BANDS}];
 uniform vec3 color;
 out vec4 paint;
 
@@ -26,25 +24,17 @@ float band(float at) {
 }
 
 void main() {
-  vec2 p = vec2(gl_FragCoord.x, size.y * ratio - gl_FragCoord.y) / ratio;
-  float lean = (p.y - size.y * 0.5) * 0.2 + sin(p.y * 0.0042 + time * 0.4) * 16.0;
+  vec2 p = gl_FragCoord.xy / ratio; // y counts up from the bottom
+  float lean = -p.y * 0.2;
   float along = (p.x + lean) / pitch;
-  float middle = (floor(along) + 0.5) * pitch - lean;
-  float side = abs(middle / size.x - 0.5) * 2.0;
-  float loud = band(side);
+  float foot = (floor(along) + 0.5) * pitch;
+  float loud = band(abs(foot / size.x - 0.5) * 2.0);
 
-  float line = size.y * (0.52 + 0.09 * sin(time * 0.31 + middle / size.x * 5.0));
-  float reach = size.y * (0.1 + 0.34 * loud);
-  float body = exp(-pow((p.y - line) / reach, 2.0));
-
-  float ring = 0.0;
-  float far = distance(p, origin);
-  for (int i = 0; i < ${RIPPLES}; i++) ring += ripples[i].y * exp(-pow((far - ripples[i].x) / 80.0, 2.0));
-
-  float width = min(0.03 + (0.05 + 0.36 * loud) * body + 0.26 * ring, 0.44);
+  float height = min(size.y, 900.0) * (0.03 + 0.4 * loud);
+  float fade = clamp(1.0 - p.y / height, 0.0, 1.0);
   float edge = 0.75 / (pitch * min(ratio, 1.0));
-  float ink = 1.0 - smoothstep(width - edge, width + edge, abs(fract(along) - 0.5));
-  float light = min(0.14 + 0.34 * loud * body + 0.24 * ring, 0.5);
+  float ink = 1.0 - smoothstep(0.17 - edge, 0.17 + edge, abs(fract(along) - 0.5));
+  float light = fade * (0.3 + 0.1 * kick);
   paint = vec4(mix(vec3(0.043, 0.043, 0.051), color, ink * light), 1.0);
 }`;
 
@@ -96,7 +86,7 @@ function hear(seconds, step) {
   if (playing) analyser.getByteFrequencyData(spectrum);
   let bass = 0;
   for (let i = 0; i < BANDS; i++) {
-    let goal = 0.16 + 0.1 * Math.sin(seconds * 0.5 + i * 0.45);
+    let goal = 0.08 + 0.05 * Math.sin(seconds * 0.5 + i * 0.45);
     if (playing) {
       const level = bandLevel(i);
       if (i < 5) bass += level / 5;
@@ -114,8 +104,6 @@ function hear(seconds, step) {
   if (playing && bass > 0.35 && bass > bassAverage * 1.09 && seconds - lastKick > 0.34) { // under three a second, so it never strobes
     lastKick = seconds;
     kick = 1;
-    ripples.unshift({ born: seconds, power: Math.min(1, 0.55 + (bass - bassAverage) * 3) });
-    ripples.length = Math.min(ripples.length, RIPPLES);
   }
   bassAverage += (bass - bassAverage) * Math.min(1, step * 5);
 }
@@ -123,19 +111,7 @@ function hear(seconds, step) {
 // ---------- drawing ----------
 
 const canvas = document.getElementById("stage");
-const meters = [...document.querySelectorAll(".idle-wave")].flatMap((holder) =>
-  Array.from({ length: 41 }, (_, i) => {
-    const bar = document.createElement("i");
-    const height = 14 + 62 * Math.abs(Math.sin(i * 0.55) * Math.cos(i * 0.21 + 0.6)) + 22 * Math.sin((i / 40) * Math.PI);
-    bar.style.setProperty("--h", `${Math.round(height)}%`);
-    bar.style.setProperty("--i", i);
-    holder.append(bar);
-    return bar;
-  })
-);
-const ripples = [];
 const color = rgb(RED);
-const origin = [innerWidth / 2, innerHeight / 2];
 let source = null, goalColor = rgb(RED), draw = null, last = 0, skip = false;
 let pace = 1 / 60, sharpness = 1.5;
 
@@ -157,9 +133,9 @@ function setUp() {
   gl.enableVertexAttribArray(0);
   gl.bindAttribLocation(program, 0, "at");
   gl.vertexAttribPointer(gl.getAttribLocation(program, "at"), 2, gl.FLOAT, false, 0, 0);
-  const at = Object.fromEntries(["size", "ratio", "time", "pitch", "bands", "origin", "ripples", "color"].map((name) => [name, gl.getUniformLocation(program, name)]));
+  const at = Object.fromEntries(["size", "ratio", "pitch", "kick", "bands", "color"].map((name) => [name, gl.getUniformLocation(program, name)]));
 
-  return (seconds) => {
+  return () => {
     const ratio = Math.min(devicePixelRatio || 1, sharpness);
     const width = Math.round(innerWidth * ratio), height = Math.round(innerHeight * ratio);
     if (canvas.width !== width || canvas.height !== height) {
@@ -169,26 +145,12 @@ function setUp() {
     }
     gl.uniform2f(at.size, innerWidth, innerHeight);
     gl.uniform1f(at.ratio, ratio);
-    gl.uniform1f(at.time, seconds);
-    gl.uniform1f(at.pitch, Math.max(15, Math.min(26, innerWidth / 52)));
+    gl.uniform1f(at.pitch, Math.max(16, Math.min(28, innerWidth / 48)));
     gl.uniform1fv(at.bands, bands);
-    gl.uniform2fv(at.origin, origin);
-    gl.uniform2fv(at.ripples, Array.from({ length: RIPPLES }, (_, i) => {
-      const age = ripples[i] ? seconds - ripples[i].born : 9;
-      return [age * 780, age < 2 ? ripples[i].power * Math.exp(-age * 1.9) : 0];
-    }).flat());
+    gl.uniform1f(at.kick, kick);
     gl.uniform3fv(at.color, color);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
-}
-
-function follow() {
-  if (!source) return;
-  const box = source.getBoundingClientRect();
-  if (!box.width) return;
-  // When the pad is scrolled away the ripples come from the nearest edge instead.
-  origin[0] = box.left + box.width / 2;
-  origin[1] = Math.max(-40, Math.min(innerHeight + 40, box.top + box.height / 2));
 }
 
 function frame(now) {
@@ -204,25 +166,18 @@ function frame(now) {
   if (source) pace += (step - pace) * 0.03;
   if (pace > 1 / 38 && sharpness > 0.5) { sharpness = sharpness > 1 ? 1 : sharpness * 0.7; pace = 1 / 60; }
   hear(seconds, step);
-  follow();
   for (let i = 0; i < 3; i++) color[i] += (goalColor[i] - color[i]) * Math.min(1, step * 5);
-  draw?.(seconds);
+  draw?.();
   source?.style.setProperty("--kick", kick.toFixed(3));
-  if (source) meters.forEach((bar, i) => {
-    const slice = Math.abs(i / (meters.length - 1) - 0.5) * 2 * (BANDS - 1);
-    bar.style.transform = `scaleY(${(0.25 + bands[Math.round(slice)] * 1.05).toFixed(3)})`;
-  });
 }
 
 // Called when a sound starts (with the thing that was clicked) and when it stops (with null).
 export function perform(node) {
   source?.style.removeProperty("--kick");
   source = node;
-  root.classList.toggle("live", !!node);
   const tone = (node && getComputedStyle(node).getPropertyValue("--tone").trim()) || RED;
   root.style.setProperty("--hot", tone);
   goalColor = rgb(tone);
-  if (!node) for (const bar of meters) bar.style.removeProperty("transform");
 }
 
 // ---------- on and off ----------
@@ -236,7 +191,7 @@ function setEffects(value) {
   on = value;
   root.classList.toggle("still", !on);
   if (starting) requestAnimationFrame(frame);
-  if (!on) { bands.fill(0.16); ripples.length = 0; draw?.(0); }
+  if (!on) { bands.fill(0.08); draw?.(); }
   const button = document.getElementById("effects");
   button.setAttribute("aria-pressed", String(on));
   button.title = on ? "Turn background effects off" : "Turn background effects on";
@@ -249,5 +204,5 @@ document.getElementById("effects").addEventListener("click", () => {
   try { localStorage.setItem("effects", on ? "on" : "off"); } catch {}
 });
 document.addEventListener("visibilitychange", () => { if (!document.hidden && on) requestAnimationFrame(frame); });
-addEventListener("resize", () => { if (!on) draw?.(0); });
+addEventListener("resize", () => { if (!on) draw?.(); });
 setEffects(saved() ? saved() === "on" : !calm.matches);
