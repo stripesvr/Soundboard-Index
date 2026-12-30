@@ -1,6 +1,6 @@
 import { allow, fail, forget, hex, hmac, json, now, randomHex, sha256, visitorKey } from "./util.js";
 
-const MIN_PASSWORD = 12;
+const MIN_PASSWORD = 8;
 const SESSION_SECONDS = 24 * 60 * 60;
 const COOKIE = "__Host-admin";
 
@@ -37,7 +37,7 @@ export async function isAdmin(req, env) {
 }
 
 export async function login(req, env, body) {
-  if (!isSetUp(env)) return fail(503, "Admin isn't set up yet. Set an ADMIN_PASSWORD of 12 or more characters.");
+  if (!isSetUp(env)) return fail(503, `Admin isn't set up yet. Set an ADMIN_PASSWORD of ${MIN_PASSWORD} or more characters.`);
   const tries = "login:" + (await visitorKey(req, env));
   // Counted before the password is checked, so a flood of guesses is cut off too.
   if (!(await allow(env, tries, 5, 15 * 60))) return fail(429, "Too many tries. Wait 15 minutes, then try again.");

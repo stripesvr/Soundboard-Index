@@ -31,7 +31,7 @@ npx wrangler secret put ADMIN_PASSWORD
 The first deploy creates the database, the bucket and the `sounds.stripes.lol` address. To use another
 address, change `routes` in `wrangler.jsonc` first.
 
-The password needs at least 12 characters, and admin stays off until it's set. Use one you don't use
+The password needs at least 8 characters, though longer is much safer, and admin stays off until it's set. Use one you don't use
 anywhere else. Changing it signs out every device.
 
 In Cloudflare, also turn on **SSL/TLS > Edge Certificates > Always Use HTTPS** for the domain.

@@ -242,7 +242,7 @@ test("unencrypted requests are sent to https or refused", async () => {
 });
 
 test("admin stays off until a long enough password is set", async () => {
-  for (const ADMIN_PASSWORD of [undefined, "", "short"]) {
+  for (const ADMIN_PASSWORD of [undefined, "", "7 chars"]) {
     const req = new Request("https://sounds.example/api/admin/login", { method: "POST", body: JSON.stringify({ password: ADMIN_PASSWORD ?? "" }), headers: { origin: "https://sounds.example" } });
     assert.equal((await worker.fetch(req, { ADMIN_PASSWORD }, {})).status, 503);
   }
