@@ -53,6 +53,8 @@ npm run dev
 - Every admin action is checked on the server. The admin page has no data in it until you sign in.
 - Signing in lasts 24 hours. The cookie can't be read by scripts or used by other websites.
 - Uploads must really be MP3s, up to 15 MB. Each visitor can send 12 an hour and 40 a day.
+- A sound that's already on the board can't be sent in again. Editing its tags, changing its volume or
+  saving it in another quality doesn't get around that. Cutting it shorter does, so listen before you approve.
 - Titles are cleaned so they can't add fake lines to the list or point a menu outside its folder.
 
 The font is Archivo, under the SIL Open Font License (`public/fonts/OFL.txt`).

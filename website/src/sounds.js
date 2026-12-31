@@ -11,6 +11,28 @@ const NAME_TAKEN = "There's already a sound with that title. Pick a different on
 const fileKey = (id) => `sounds/${id}.mp3`;
 const isNameTaken = (err) => /UNIQUE constraint failed: sounds\.title|sounds_live_title/i.test(String(err));
 
+// The same recording keeps its length and the shape of its waveform when someone edits its tags,
+// changes its volume or saves it again in another quality. Copies made that way scored up to 1.13
+// here, and different songs of about the same length started at 1.67.
+const SAME_LENGTH = 300; // milliseconds
+const SAME_SHAPE = 1.4; // average difference per bar, out of 15
+
+function shapeGap(a, b) {
+  let gap = 0;
+  for (let i = 0; i < a.length; i++) gap += Math.abs(parseInt(a[i], 16) - parseInt(b[i], 16));
+  return gap / a.length;
+}
+
+async function findCopy(env, peaks, duration) {
+  const { results } = await env.DB.prepare(
+    "SELECT title, status, peaks FROM sounds WHERE peaks IS NOT NULL AND duration BETWEEN ? AND ? ORDER BY status"
+  ).bind(duration - SAME_LENGTH, duration + SAME_LENGTH).all();
+  return results.find((sound) => shapeGap(sound.peaks, peaks) <= SAME_SHAPE);
+}
+
+const alreadyHere = (sound) =>
+  fail(409, sound.status === "approved" ? `That sound is already on the board as "${sound.title}".` : "That sound is already waiting for approval.");
+
 // One upload = the raw MP3 as the request body, with ?title= and ?peaks= (waveform) in the URL.
 export async function upload(req, env, status) {
   const url = new URL(req.url);
@@ -39,19 +61,23 @@ export async function upload(req, env, status) {
   const duration = mp3Duration(bytes);
   if (duration === null) return fail(415, "That isn't an MP3. Convert it to MP3 first, then upload it.");
 
-  const peaks = url.searchParams.get("peaks") || "";
+  const sentPeaks = url.searchParams.get("peaks") || "";
+  const peaks = /^[0-9a-f]{48}$/.test(sentPeaks) ? sentPeaks : null;
+  // The admin can still add a look-alike on purpose. An identical file is refused for everyone.
+  const copy = status === "pending" && peaks && (await findCopy(env, peaks, duration));
+  if (copy) return alreadyHere(copy);
+
   const id = randomHex(8);
   const { etag } = await env.FILES.put(fileKey(id), bytes, { httpMetadata: { contentType: "audio/mpeg" } });
   try {
     const same = await env.DB.prepare("SELECT title, status FROM sounds WHERE etag = ? ORDER BY status LIMIT 1").bind(etag).first();
     if (same) {
       await env.FILES.delete(fileKey(id));
-      if (same.status === "approved") return fail(409, `That sound is already on the board as "${same.title}".`);
-      return fail(409, "That sound is already waiting for approval.");
+      return alreadyHere(same);
     }
     await env.DB.prepare(
       "INSERT INTO sounds (id, title, status, size, duration, peaks, etag, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
-    ).bind(id, title, status, bytes.length, duration, /^[0-9a-f]{48}$/.test(peaks) ? peaks : null, etag, now()).run();
+    ).bind(id, title, status, bytes.length, duration, peaks, etag, now()).run();
   } catch (err) {
     await env.FILES.delete(fileKey(id));
     if (isNameTaken(err)) return fail(409, NAME_TAKEN);
@@ -121,6 +147,30 @@ export async function removeSound(env, id) {
   return json({ ok: true });
 }
 
+const fileName = (title) => `filename*=UTF-8''${encodeURIComponent(title).replace(/['()*]/g, (c) => "%" + c.charCodeAt(0).toString(16))}.mp3`;
+
+// Sends a live sound as a file to save, named after its title. The songs hosted on GitHub pass
+// through here too, because browsers ignore the download name on links to other sites.
+export async function download(req, env, id) {
+  const row = await env.DB.prepare("SELECT title, url FROM sounds WHERE id = ? AND status = 'approved'").bind(id).first();
+  if (!row) return fail(404, "Sound not found.");
+  let res;
+  if (row.url) {
+    const file = await fetch(row.url, { cf: { cacheEverything: true, cacheTtlByStatus: { "200-299": 86400, "300-599": 0 } } });
+    if (!file.ok) return fail(502, "That download isn't working right now. Try again later.");
+    res = new Response(req.method === "HEAD" ? null : file.body, {
+      headers: { "content-type": "audio/mpeg", "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; sandbox" },
+    });
+    if (file.headers.has("content-length")) res.headers.set("content-length", file.headers.get("content-length"));
+  } else {
+    res = await audio(req, env, id, "approved");
+    if (!res.ok) return res;
+  }
+  res.headers.set("content-disposition", `attachment; ${fileName(row.title)}`);
+  res.headers.set("cache-control", "no-store"); // the name changes when the admin renames it
+  return res;
+}
+
 // Streams an MP3 from R2, including the partial requests players make to seek.
 export async function audio(req, env, id, status) {
   const row = await env.DB.prepare("SELECT title FROM sounds WHERE id = ? AND status = ? AND url IS NULL").bind(id, status).first();
@@ -138,7 +188,7 @@ export async function audio(req, env, id, status) {
     etag: file.httpEtag,
     "x-content-type-options": "nosniff",
     "content-security-policy": "default-src 'none'; sandbox",
-    "content-disposition": `inline; filename*=UTF-8''${encodeURIComponent(row.title).replace(/['()*]/g, (c) => "%" + c.charCodeAt(0).toString(16))}.mp3`,
+    "content-disposition": `inline; ${fileName(row.title)}`,
     ...(status === "approved"
       ? { "cache-control": "public, max-age=3600", "access-control-allow-origin": "*", "cross-origin-resource-policy": "cross-origin" }
       : { "cache-control": "private, no-store" }),

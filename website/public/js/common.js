@@ -25,6 +25,7 @@ function svg(viewBox, path) {
 
 export const playIcon = () => svg("0 0 24 24", "M8 5.5v13l11-6.5z");
 export const stopIcon = () => svg("0 0 24 24", "M7 7h10v10H7z");
+export const saveIcon = () => svg("0 0 24 24", "M12 4v11M7 10.5l5 5 5-5M5 20h14");
 
 export function clock(ms) {
   const s = ms > 0 && ms < 1000 ? 1 : Math.floor(ms / 1000 + 0.5);

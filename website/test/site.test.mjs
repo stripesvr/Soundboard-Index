@@ -54,7 +54,7 @@ const call = async (method, path, { body, ip = "203.0.113.1", cookie, origin = B
   return { status: res.status, headers: res.headers, bytes, data };
 };
 
-const submit = (title, body = mp3(), more = {}) => call("POST", `/api/submit?title=${encodeURIComponent(title)}`, { body, ip: `198.51.100.${++seed % 250}`, ...more });
+const submit = (title, body = mp3(), more = {}, peaks = "") => call("POST", `/api/submit?title=${encodeURIComponent(title)}&peaks=${peaks}`, { body, ip: `198.51.100.${++seed % 250}`, ...more });
 async function signIn(ip = "192.0.2.1") {
   const res = await call("POST", "/api/admin/login", { body: { password: PASSWORD }, ip });
   assert.equal(res.status, 200);
@@ -200,6 +200,46 @@ test("the same title or the same file can't be live twice", async () => {
   assert.equal(sent.status, 201);
   assert.equal((await call("POST", `/api/admin/sounds/${sent.data.id}/approve`, { cookie, body: {} })).status, 409);
   assert.equal((await call("POST", `/api/admin/sounds/${sent.data.id}/approve`, { cookie, body: { title: "Only Two" } })).status, 200);
+});
+
+test("a downloaded sound can't be sent in again, even after it's saved in another way", async () => {
+  const cookie = await signIn();
+  const shape = "0123456789abcdef".repeat(3);
+  const louder = "1133456789abcdef".repeat(3);
+  const other = "fedcba9876543210".repeat(3);
+  const add = await call("POST", `/api/admin/sounds?title=Original&peaks=${shape}`, { cookie, body: mp3(400) });
+  assert.equal(add.status, 201);
+  const saved = await call("GET", `/download/${add.data.id}`);
+  assert.equal(saved.status, 200);
+  assert.equal(saved.headers.get("content-disposition"), "attachment; filename*=UTF-8''Original.mp3");
+
+  const again = (body, peaks) => submit("Sneaky", body, {}, peaks);
+  const same = await again(saved.bytes, other);
+  assert.deepEqual([same.status, same.data.error], [409, 'That sound is already on the board as "Original".'], "the same file");
+  const resaved = await again(mp3(404), louder);
+  assert.deepEqual([resaved.status, resaved.data.error], [409, 'That sound is already on the board as "Original".'], "saved again");
+
+  const newSong = await again(mp3(400), other);
+  assert.equal(newSong.status, 201, "a different song of the same length is fine");
+  assert.equal((await again(mp3(600), shape)).status, 201, "so is one with a similar shape and another length");
+  const waiting = await again(mp3(402), other);
+  assert.deepEqual([waiting.status, waiting.data.error], [409, "That sound is already waiting for approval."]);
+  assert.equal((await call("GET", `/download/${newSong.data.id}`)).status, 404, "waiting sounds can't be downloaded");
+  assert.equal((await call("POST", `/api/admin/sounds?title=On%20Purpose&peaks=${shape}`, { cookie, body: mp3(400) })).status, 201, "the admin can add a look-alike");
+});
+
+test("songs hosted on GitHub download under their own title", async (t) => {
+  let asked, answer = () => new Response("song bytes", { headers: { "content-length": "10" } });
+  t.mock.method(globalThis, "fetch", async (url) => { asked = url; return answer(); });
+  const row = { title: "Tom's (Mix)", url: "https://raw.example/song.mp3" };
+  const DB = { prepare: () => ({ bind: () => ({ first: async () => row }) }) };
+  const get = () => worker.fetch(new Request("https://sounds.example/download/0123456789abcdef"), { DB }, {});
+  const res = await get();
+  assert.equal(asked, row.url);
+  assert.equal(res.headers.get("content-disposition"), "attachment; filename*=UTF-8''Tom%27s%20%28Mix%29.mp3");
+  assert.equal(await res.text(), "song bytes");
+  answer = () => new Response("nope", { status: 429 });
+  assert.equal((await get()).status, 502);
 });
 
 test("one visitor can't flood the approval list", async () => {

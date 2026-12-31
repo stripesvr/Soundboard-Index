@@ -1,5 +1,5 @@
 import { isAdmin, login, logout } from "./auth.js";
-import { adminList, audio, publicList, removeSound, setTitle, soundIndex, upload } from "./sounds.js";
+import { adminList, audio, download, publicList, removeSound, setTitle, soundIndex, upload } from "./sounds.js";
 import { fail, sameOrigin } from "./util.js";
 
 const LIST = "/api/sounds";
@@ -72,6 +72,8 @@ async function handle(req, env, ctx) {
   if (path.toLowerCase() === INDEX.toLowerCase()) return cached(url.origin, INDEX, ctx, () => soundIndex(env, url.origin));
   const [, id] = /^\/sounds\/([0-9a-f]{16})\.mp3$/.exec(path) || [];
   if (id) return audio(req, env, id, "approved");
+  const [, wanted] = /^\/download\/([0-9a-f]{16})$/.exec(path) || [];
+  if (wanted) return download(req, env, wanted);
   return fail(404, "Not found.");
 }
 

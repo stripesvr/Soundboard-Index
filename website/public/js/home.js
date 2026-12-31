@@ -1,4 +1,4 @@
-import { $, analyse, api, clock, dropzone, el, fileProblem, playButton, playIcon, seek, send, stopIcon, stopPlaying, titleFromFile, toggle, toneAt, waveform } from "./common.js";
+import { $, analyse, api, clock, dropzone, el, fileProblem, playButton, playIcon, saveIcon, seek, send, stopIcon, stopPlaying, titleFromFile, toggle, toneAt, waveform } from "./common.js";
 
 // ---------- upload ----------
 
@@ -40,15 +40,12 @@ async function pick([file]) {
   show("ready");
   $("title").focus();
   $("title").select();
-  try {
-    const { peaks, duration } = await analyse(file);
-    if (picked !== mine) return;
+  mine.ready = analyse(file).then(({ peaks, duration }) => {
     mine.peaks = peaks;
+    if (picked !== mine) return;
     $("preview-wave").replaceChildren(waveform(peaks));
     $("preview-time").textContent = clock(duration);
-  } catch {
-    // Without a waveform the upload still works. The server has the final say on the file.
-  }
+  }).catch(() => {}); // Without a waveform the upload still works. The server has the final say on the file.
 }
 
 form.addEventListener("submit", async (e) => {
@@ -65,6 +62,7 @@ form.addEventListener("submit", async (e) => {
   $("send").textContent = "Sending…";
   $("bar").hidden = false;
   try {
+    await picked.ready; // the waveform is how the server spots a sound that's already on the board
     const saved = await send("/api/submit", picked.file, { title, peaks: picked.peaks }, (part) =>
       $("bar").style.setProperty("--done", part)
     );
@@ -127,16 +125,19 @@ let sounds = [];
 function pad(sound) {
   const icon = el("span", { className: "pad-icon" }, playIcon());
   const time = el("span", {}, clock(sound.duration));
-  const node = el("button", { type: "button", className: "pad" },
+  const play = el("button", { type: "button", className: "pad-play" },
     el("span", { className: "pad-title" }, sound.title),
-    el("span", { className: "pad-foot" }, time, waveform(sound.peaks), icon)
+    el("span", { className: "pad-foot" }, icon, time, waveform(sound.peaks))
   );
-  node.setAttribute("aria-pressed", "false");
-  node.addEventListener("click", () => {
+  const save = el("a", { className: "pad-save", href: `/download/${sound.id}`, download: `${sound.title}.mp3`, title: "Download" }, saveIcon());
+  save.setAttribute("aria-label", `Download ${sound.title}`);
+  const node = el("div", { className: "pad" }, play, save);
+  play.setAttribute("aria-pressed", "false");
+  play.addEventListener("click", () => {
     time.textContent = clock(sound.duration);
     toggle(node, sound.url, (playing) => {
       icon.replaceChildren(playing ? stopIcon() : playIcon());
-      node.setAttribute("aria-pressed", String(playing));
+      play.setAttribute("aria-pressed", String(playing));
       showDock(playing && sound);
     }, () => { time.textContent = "Couldn’t play"; }, moveDock);
   });
